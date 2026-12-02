@@ -1,0 +1,6 @@
+.venv/
+.env
+.env.*
+__pycache__/
+data/
+avatar-github.png
