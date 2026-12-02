@@ -1,0 +1,92 @@
+# radar-editais
+
+Radar de licitações públicas com LLM. Lê as contratações publicadas no [PNCP](https://pncp.gov.br) (Portal Nacional de Contratações Públicas), classifica quais encaixam no perfil de uma empresa de TI, resume o objeto e as exigências, e manda para revisão humana o que ficar duvidoso.
+
+![Fluxo do radar-editais](docs/notas/img/radar-editais.gif)
+
+> A animação ilustra o fluxo pretendido. O projeto está em construção, uma etapa por vez. Os resultados medidos ficam na tabela abaixo.
+
+## Por que este projeto
+
+Cada parte da pilha entra porque faltou, e não porque estava numa lista:
+
+- **Observabilidade (Langfuse)** desde a primeira chamada, porque sem medir não dá para saber se uma mudança melhorou.
+- **Avaliação com gabarito**, porque a impressão de que "parece estar funcionando" não é um número.
+- **Roteador de modelos com fallback**, porque rodar avaliação em rajada estoura os limites gratuitos.
+- **RAG**, porque os editais são PDFs longos que não cabem no contexto.
+- **LangGraph**, porque processar centenas de documentos quebra no meio e precisa de ponto de retomada.
+- **LLM como juiz, com calibração manual**, porque um resumo em texto livre não tem gabarito, e um juiz que não concorda com um humano não vale nada.
+
+## Restrição: custo zero
+
+| Componente | Escolha |
+|---|---|
+| LLM local | [Ollama](https://ollama.com) (`qwen2.5:3b` na linha de base) |
+| LLM rápido | Camadas gratuitas do Groq e do Google AI Studio |
+| Observabilidade | Langfuse Cloud, plano gratuito |
+| Vetores | Chroma local, com embeddings pelo Ollama |
+| Orquestração | LangChain 1.x e LangGraph 1.x |
+
+O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas decisões. Veja as medições abaixo.
+
+## Etapas
+
+| # | Etapa | Status |
+|---|---|---|
+| 1 | Linha de base e instrumentação | 🟡 em andamento |
+| 2 | Conjunto de avaliação com gabarito e auditoria manual | ⚪ |
+| 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | ⚪ |
+| 4 | RAG sobre o PDF do edital | ⚪ |
+| 5 | Grafo com estado em LangGraph e ponto de retomada | ⚪ |
+| 6 | LLM como juiz e a calibração dele | ⚪ |
+
+Cada etapa termina com três coisas: um número medido, uma anotação do que não funcionou e um commit.
+
+## Resultados
+
+### Etapa 1: linha de base (parcial)
+
+Velocidade dos modelos locais nesta máquina (CPU i5-13420H, 16 GB):
+
+| Modelo | Geração | Leitura do prompt |
+|---|---|---|
+| qwen2.5:3b | 10,8 tokens/s | 65,9 tokens/s |
+| qwen2.5:7b | 5,1 tokens/s | 18,2 tokens/s |
+
+Acurácia, latência e taxa de JSON quebrado entram aqui quando o classificador rodar.
+
+## O que não funcionou
+
+A parte que os tutoriais escondem. O registro completo, com evidências, fica em [`docs/notas/`](docs/notas/).
+
+- Os itens de uma contratação vieram cortados em exatamente 10 por paginação não documentada da API. O script terminou sem erro, e o dado estava incompleto.
+- O campo de categoria dos itens veio "Não se aplica" em 685 de 685 itens.
+- A busca por palavra-chave classificou "gêneros alimentícios" como TI por causa da expressão "Sistema de Registro de Preços".
+- O modelo de 7B acertou a classificação e quebrou o JSON: veio dentro de um bloco de código e com o campo `confiança` escrito com cedilha.
+
+## Como rodar
+
+Requisitos: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) e uma conta gratuita no [Langfuse](https://langfuse.com).
+
+```bash
+uv sync
+ollama pull qwen2.5:3b
+```
+
+Crie um arquivo `.env` na raiz do projeto:
+
+```
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+```
+
+Para coletar as contratações do PNCP:
+
+```bash
+uv run python -m monitor_editais.coleta
+```
+
+## Dados
+
+Os dados vêm da [API pública de consulta do PNCP](https://pncp.gov.br/api/consulta/swagger-ui/index.html), que não exige autenticação. O perfil de empresa usado na classificação é fictício.
