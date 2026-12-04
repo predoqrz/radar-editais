@@ -401,6 +401,7 @@ dependencies = [
     { name = "langchain-ollama" },
     { name = "langfuse" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -409,6 +410,7 @@ requires-dist = [
     { name = "langchain-ollama", specifier = ">=1.2.0" },
     { name = "langfuse", specifier = ">=5.2.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 
 [[package]]

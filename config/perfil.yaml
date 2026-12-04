@@ -1,0 +1,22 @@
+# Perfil fictício. Nenhum dado real de empresa.
+empresa: Nuvem Paulista Integradora de TI Ltda.
+sede: São Paulo/SP
+
+atua_com:            # encaixa
+  - computadores, notebooks, servidores e storage
+  - rede lógica, switches, roteadores, Wi-Fi e cabeamento estruturado
+  - licenças de software e serviços em nuvem
+  - suporte técnico, manutenção de equipamentos de TI e service desk
+  - outsourcing de impressão
+  - segurança da informação (firewall, antivírus, backup)
+
+nao_atua_com:        # fronteira: parece TI, mas não é
+  - telefonia móvel e planos de dados de operadora
+  - câmeras de vigilância e CFTV
+  - desenvolvimento de software sob encomenda
+  - mobiliário de escritório e eletrodomésticos
+  - material de expediente, como toner avulso e papel
+
+restricoes:          # ainda não usadas na linha de base
+  ufs: [SP, MG, RJ, PR]
+  valor_minimo: 20000
