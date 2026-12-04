@@ -1,8 +1,9 @@
 """Coleta contratações publicadas no PNCP e salva em data/raw/."""
 
 import json
+import random
 import time
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -10,8 +11,9 @@ import httpx
 CONSULTA = "https://pncp.gov.br/api/consulta/v1"  # API de busca
 PNCP = "https://pncp.gov.br/api/pncp/v1"  # API de detalhes (itens, arquivos)
 MODALIDADES = {6: "Pregão - Eletrônico", 8: "Dispensa", 4: "Concorrência - Eletrônica"}
-POR_MODALIDADE = 70
-TOTAL = 200
+COTAS = {6: 70, 8: 70, 4: 60}  # pregão, dispensa, concorrência = 200
+SEMENTE = 42
+PAGINAS_POR_MODALIDADE = 4  # páginas sorteadas de cada modalidade
 SAIDA = Path("data/raw/contratacoes.jsonl")
 
 
@@ -35,26 +37,32 @@ def get_json(client, url, params=None, tentativas=4):
     raise RuntimeError(f"desisti depois de {tentativas} tentativas: {url}")
 
 
-def coletar_contratacoes(client, inicio, fim, modalidade, limite):
-    """Pagina /contratacoes/publicacao até juntar `limite` registros."""
-    resultado, pagina = [], 1
-    while len(resultado) < limite:
-        dados = get_json(client, f"{CONSULTA}/contratacoes/publicacao", {
-            "dataInicial": inicio.strftime("%Y%m%d"),
-            "dataFinal": fim.strftime("%Y%m%d"),
-            "codigoModalidadeContratacao": modalidade,
-            "pagina": pagina,
-            "tamanhoPagina": 50,  # máximo aceito pela API
-        })
-        if not dados or not dados.get("data"):
-            break
-        resultado.extend(dados["data"])
-        if dados.get("paginasRestantes", 0) == 0:
-            break
-        pagina += 1
-        time.sleep(0.2)
-    return resultado[:limite]
+def buscar_pagina(client, inicio, fim, modalidade, pagina):
+    """Busca uma página de /contratacoes/publicacao."""
+    return get_json(client, f"{CONSULTA}/contratacoes/publicacao", {
+        "dataInicial": inicio.strftime("%Y%m%d"),
+        "dataFinal": fim.strftime("%Y%m%d"),
+        "codigoModalidadeContratacao": modalidade,
+        "pagina": pagina,
+        "tamanhoPagina": 50,
+    }) or {}
 
+
+def coletar_contratacoes(client, inicio, fim, modalidade, rng):
+    """Sorteia páginas da semana e devolve as contratações delas."""
+    primeira = buscar_pagina(client, inicio, fim, modalidade, 1)
+    total = primeira.get("totalPaginas", 0)
+    if total == 0:
+        return []
+    k = min(PAGINAS_POR_MODALIDADE, total)
+    sorteadas = sorted(rng.sample(range(1, total + 1), k))
+    print(f"  {total} páginas na semana, sorteadas: {sorteadas}")
+    resultado = []
+    for p in sorteadas:
+        dados = primeira if p == 1 else buscar_pagina(client, inicio, fim, modalidade, p)
+        resultado.extend(dados.get("data", []))
+        time.sleep(0.2)
+    return resultado
 
 def coletar_itens(client, c):
     """Busca TODOS os itens de uma contratação, página por página."""
@@ -72,17 +80,19 @@ def coletar_itens(client, c):
 
 def main():
     fim = date(2026, 11, 30)
-inicio = date(2026, 11, 24)
+    inicio = date(2026, 11, 24)
     SAIDA.parent.mkdir(parents=True, exist_ok=True)
 
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=60) as client:
+        rng = random.Random(SEMENTE)
         contratacoes = []
         for codigo, nome in MODALIDADES.items():
-            lote = coletar_contratacoes(client, inicio, fim, codigo, POR_MODALIDADE)
-            print(f"{nome}: {len(lote)} contratações")
+            todas = coletar_contratacoes(client, inicio, fim, codigo, rng)
+            todas.sort(key=lambda c: c["numeroControlePNCP"])  # ordem estável antes de sortear
+            lote = rng.sample(todas, min(COTAS[codigo], len(todas)))
+            print(f"{nome}: {len(todas)} nas páginas sorteadas, ficaram {len(lote)}")
             contratacoes.extend(lote)
 
-        contratacoes = contratacoes[:TOTAL]
         for n, c in enumerate(contratacoes, 1):
             c["itens"] = coletar_itens(client, c)
             print(f"[{n}/{len(contratacoes)}] {c['numeroControlePNCP']}: {len(c['itens'])} itens")
