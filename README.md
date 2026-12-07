@@ -33,7 +33,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 
 | # | Etapa | Status |
 |---|---|---|
-| 1 | Linha de base e instrumentação | 🟡 em andamento |
+| 1 | Linha de base e instrumentação | 🟢 concluída |
 | 2 | Conjunto de avaliação com gabarito e auditoria manual | ⚪ |
 | 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | ⚪ |
 | 4 | RAG sobre o PDF do edital | ⚪ |
@@ -44,7 +44,7 @@ Cada etapa termina com três coisas: um número medido, uma anotação do que n�
 
 ## Resultados
 
-### Etapa 1: linha de base (parcial)
+### Etapa 1: linha de base
 
 Velocidade dos modelos locais nesta máquina (CPU i5-13420H, 16 GB):
 
@@ -53,7 +53,15 @@ Velocidade dos modelos locais nesta máquina (CPU i5-13420H, 16 GB):
 | qwen2.5:3b | 10,8 tokens/s | 65,9 tokens/s |
 | qwen2.5:7b | 5,1 tokens/s | 18,2 tokens/s |
 
-Acurácia, latência e taxa de JSON quebrado entram aqui quando o classificador rodar.
+Classificador com `qwen2.5:3b`, 200 contratações do PNCP:
+
+| Métrica | Valor |
+|---|---|
+| JSON quebrado | 0 de 200 |
+| Latência p50 / p95 | 15,0 s / 65,8 s |
+| Tokens de entrada (média) | 738 |
+| Decisões | 179 não encaixa, 19 dúvida, 2 encaixa |
+| Acurácia | medida na etapa 2, com gabarito |
 
 ## O que não funcionou
 
@@ -63,6 +71,8 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - O campo de categoria dos itens veio "Não se aplica" em 685 de 685 itens.
 - A busca por palavra-chave classificou "gêneros alimentícios" como TI por causa da expressão "Sistema de Registro de Preços".
 - O modelo de 7B acertou a classificação e quebrou o JSON: veio dentro de um bloco de código e com o campo `confiança` escrito com cedilha.
+- O 3B não quebrou o JSON nenhuma vez em 200, mas em 3 respostas o motivo foi literalmente "frase curta", o texto do exemplo no prompt. JSON válido não quer dizer resposta válida.
+- Em outro caso, o modelo acertou o rótulo e inventou o motivo: chamou colheres descartáveis de "toner e papel", copiando um trecho do prompt.
 
 ## Como rodar
 
@@ -85,6 +95,12 @@ Para coletar as contratações do PNCP:
 
 ```bash
 uv run python -m monitor_editais.coleta
+```
+
+Para classificar com o modelo local (as 200 levam cerca de 75 min nesta máquina):
+
+```bash
+uv run python -m monitor_editais.classificador
 ```
 
 ## Dados
