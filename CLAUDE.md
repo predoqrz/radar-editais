@@ -40,4 +40,5 @@ uv run python -m monitor_editais.coleta
 
 - O conjunto de avaliação é `data/raw/contratacoes.jsonl`: 200 contratações (70 pregões eletrônicos, 70 dispensas e 60 concorrências eletrônicas), de 24/11 a 30/11/2026, sorteadas com semente 42.
 - **Esse arquivo é congelado.** Toda etapa avalia sobre ele. Não rodar a coleta de novo para avaliar, porque a API muda e o sorteio deixaria de ser o mesmo.
-- O gabarito da etapa 2 é híbrido: uma regra derivada dos itens gera um pré-rótulo, e 30 casos são auditados à mão.
+- O gabarito da etapa 2 é híbrido: uma regra derivada dos itens gera um pré-rótulo, e 40 casos são auditados à mão (amostra estratificada, semente 42). Eram 30 no plano; subiu para 40 porque sobravam só 3 negativos sorteados.
+- O gabarito final é `data/gabarito/gabarito.jsonl`, com a coluna `fonte` (humano ou regra). Toda etapa seguinte mede contra ele. Não regenerar a amostra de auditoria: os 40 rótulos humanos estão na `auditoria.csv`.
