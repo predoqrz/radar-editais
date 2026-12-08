@@ -75,6 +75,8 @@ Gabarito híbrido: uma regra sobre os itens rotula as 200, e 40 casos são audit
 | Linha de base, recall contando "dúvida" | 57% (4 de 7) |
 | Linha de base, precisão contando "dúvida" | 19% (4 de 21) |
 
+Com os critérios da auditoria acrescentados ao perfil (perfil v2), o 3B piorou: o recall contando "dúvida" caiu de 57% para 0% (0 de 7), e o modelo passou a copiar as regras novas como motivo.
+
 São só 7 casos positivos: cada um move o recall em cerca de 14 pontos. Detalhes em [`docs/notas/etapa-2.md`](docs/notas/etapa-2.md).
 
 ## O que não funcionou

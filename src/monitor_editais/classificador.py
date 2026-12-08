@@ -11,7 +11,7 @@ from langfuse import get_client
 from langfuse.langchain import CallbackHandler
 
 ENTRADA = Path("data/raw/contratacoes.jsonl")
-SAIDA = Path("data/resultados/linha_base.jsonl")
+SAIDA = Path("data/resultados/perfil_v2.jsonl")  # linha_base.jsonl é a rodada com o perfil v1
 PERFIL = Path("config/perfil.yaml")
 MODELO = "qwen2.5:3b"
 MAX_ITENS = 20  # itens que entram no prompt (uma contratação tem 761)
@@ -25,6 +25,7 @@ def montar_prompt(perfil, c):
     itens = "\n".join(f"- {d}" for d in descricoes) or "- (sem itens)"
     atua = "\n".join(f"- {x}" for x in perfil["atua_com"])
     nao_atua = "\n".join(f"- {x}" for x in perfil["nao_atua_com"])
+    politica = "\n".join(f"- {x}" for x in perfil.get("politica_de_lote", []))
     return f"""Você faz triagem de licitações para uma integradora de TI.
 
 A empresa ATUA com:
@@ -32,6 +33,9 @@ A empresa ATUA com:
 
 A empresa NÃO atua com:
 {nao_atua}
+
+Regras para lotes (a empresa precisa entregar o lote inteiro):
+{politica}
 
 Licitação:
 Objeto: {objeto}

@@ -9,6 +9,7 @@ atua_com:            # encaixa
   - suporte técnico, manutenção de equipamentos de TI e service desk
   - outsourcing de impressão
   - segurança da informação (firewall, antivírus, backup)
+  - periféricos e componentes de informática (memória, SSD, mouse, teclado, cabos e conectores de rede)
 
 nao_atua_com:        # fronteira: parece TI, mas não é
   - telefonia móvel e planos de dados de operadora
@@ -16,6 +17,14 @@ nao_atua_com:        # fronteira: parece TI, mas não é
   - desenvolvimento de software sob encomenda
   - mobiliário de escritório e eletrodomésticos
   - material de expediente, como toner avulso e papel
+  - link dedicado de internet e outros serviços de operadora de telecom
+  - monitores avulsos de alto custo para revenda (ex.: ultrawide, curvos)
+  - equipamentos de produção de áudio e vídeo (microfones, mesas de som, telões)
+
+politica_de_lote:    # a empresa precisa entregar o lote inteiro
+  - Se todos os itens estão dentro do perfil, responda "encaixa".
+  - Se a maior parte do lote é de TI, mas algum item está fora do perfil, responda "duvida".
+  - Se a maior parte do lote está fora do perfil, responda "nao_encaixa", mesmo que tenha algum item de TI. 
 
 restricoes:          # ainda não usadas na linha de base
   ufs: [SP, MG, RJ, PR]

@@ -1,13 +1,14 @@
 """Etapa 2: monta o gabarito híbrido e mede a regra e o modelo contra ele."""
 
 import csv
+import sys
 import json
 from pathlib import Path
 
 from monitor_editais.auditoria import ler_jsonl
 
 PRE_ROTULOS = Path("data/gabarito/pre_rotulos.jsonl")
-MODELO = Path("data/resultados/linha_base.jsonl")
+MODELO = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/resultados/linha_base.jsonl")
 AUDITORIA = Path("data/gabarito/auditoria.csv")
 GABARITO = Path("data/gabarito/gabarito.jsonl")  # o gabarito final, usado nas próximas etapas
 

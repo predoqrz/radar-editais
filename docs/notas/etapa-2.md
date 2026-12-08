@@ -78,6 +78,26 @@ Limite: são só 7 positivos. Cada caso move o recall em cerca de 14 pontos. Os 
 - Leitura: com tão poucos positivos, um único rótulo humano decide o número. O erro só apareceu porque reli o motivo ao escrever a nota.
 - O que aprendi:
 
+## Perfil v2: os critérios da auditoria no prompt
+
+Os critérios do item 9 foram para o `config/perfil.yaml` (link, monitores avulsos de alto custo, produção de áudio e vídeo, periféricos e componentes, e a seção `politica_de_lote`). Só o perfil mudou: mesmo modelo, mesma temperatura, mesmo corte de 20 itens e mesmo exemplo de formato no prompt. Resultado em `data/resultados/perfil_v2.jsonl`.
+
+| Métrica | Perfil v1 | Perfil v2 |
+|---|---|---|
+| Recall com revisão | 57% (4 de 7) | 0% (0 de 7) |
+| Recall estrito | 0% (0 de 7) | 0% (0 de 7) |
+| Respostas "duvida" | 19 de 200 | 5 de 200 |
+| JSON quebrado | 0 de 200 | 2 de 200 |
+| Latência p50 / p95 | 15,0 s / 65,8 s | 11,8 s / 56,9 s |
+| Tokens de entrada (média) | 738 | 926 |
+
+### 11. Mais regras deixaram o 3B mais restritivo, não mais preciso
+- Evidência: os 7 casos de TI saíram "nao_encaixa". Discos rígidos e monitores de 23 a 30" receberam o motivo "monitores avulsos de alto custo para revenda", copiado da regra nova. O SaaS em nuvem foi rejeitado mesmo com "serviços em nuvem" na lista. O lote de notebook, switch e plotter foi para "não" em vez de "duvida", contra a própria política.
+- Evidência: um dos 2 JSON quebrados copiou o `(ex.` da regra do monitor para dentro do motivo e fechou as aspas no lugar errado.
+- Leitura: o modelo usa as regras como frases para copiar, não como critério. A latência caiu mesmo com o prompt maior, e não sei explicar por quê; não foi medido.
+- Decisão: não iterar o prompt contra os mesmos 7 positivos, porque o perfil acabaria decorando o gabarito. O perfil v2 fica como o critério do negócio, e a etapa 3 testa o mesmo prompt em modelos maiores.
+- O que aprendi:
+
 ## Arquivos
 
 - `data/gabarito/pre_rotulos.jsonl`: rótulo da regra para as 200.
