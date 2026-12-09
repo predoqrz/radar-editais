@@ -64,7 +64,9 @@ def main():
     pares_b = [(modelo[i]["decisao"], humano[i]) for i in humano]
     print("   estrito:    ", metricas(pares_b, {"encaixa"}))
     print("   com revisão:", metricas(pares_b, {"encaixa", "duvida"}))
-
+    if len(modelo) < len(gabarito):
+        print(f"\nC. pulado: o modelo rodou {len(modelo)} de {len(gabarito)} casos")
+        return
     print("\nC. Modelo x gabarito (200)")
     pares_c = [(modelo[i]["decisao"], gabarito[i]) for i in gabarito]
     print("   estrito:    ", metricas(pares_c, {"encaixa"}))

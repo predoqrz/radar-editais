@@ -35,7 +35,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 |---|---|---|
 | 1 | Linha de base e instrumentação | 🟢 concluída |
 | 2 | Conjunto de avaliação com gabarito e auditoria manual | 🟢 concluída |
-| 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | ⚪ |
+| 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟡 em andamento |
 | 4 | RAG sobre o PDF do edital | ⚪ |
 | 5 | Grafo com estado em LangGraph e ponto de retomada | ⚪ |
 | 6 | LLM como juiz e a calibração dele | ⚪ |
@@ -79,6 +79,22 @@ Com os critérios da auditoria acrescentados ao perfil (perfil v2), o 3B piorou:
 
 São só 7 casos positivos: cada um move o recall em cerca de 14 pontos. Detalhes em [`docs/notas/etapa-2.md`](docs/notas/etapa-2.md).
 
+### Etapa 3: mesmo prompt, modelos diferentes
+
+Mesmo perfil (v2), mesmo prompt, 40 casos auditados. Só o modelo muda.
+
+| Métrica | qwen2.5:3b (local) | gpt-oss-120b (Groq) | Roteador |
+|---|---|---|---|
+| Recall (só "encaixa") | 0% (0 de 7) | 57% (4 de 7) | 57% (4 de 7) |
+| Recall contando "dúvida" | 0% (0 de 7) | 86% (6 de 7) | 86% (6 de 7) |
+| Precisão contando "dúvida" | sem denominador | 86% (6 de 7) | 86% (6 de 7) |
+| Latência p50 | 11,8 s | 0,71 s | 0,70 s |
+| Respostas 429 | não se aplica | 37 | 29 |
+
+O roteador atendeu 39 casos pelo Groq e 1 pelo Gemini, depois que o Groq recusou um pedido grande demais. O Gemini 3.8 Flash ainda está rodando: a camada gratuita aceita 20 requisições por dia.
+
+O perfil v2 não estava errado: o 3B é que não conseguia seguir as regras. Detalhes em [`docs/notas/etapa-3.md`](docs/notas/etapa-3.md).
+
 ## O que não funcionou
 
 A parte que os tutoriais escondem. O registro completo, com evidências, fica em [`docs/notas/`](docs/notas/).
@@ -92,10 +108,14 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - A lista de palavras-chave da regra foi montada olhando os casos que ela mesma já encontrava. Uma compra de memória, mouse e patch cord passou com 0 de 12 itens reconhecidos. Só apareceu porque o modelo marcou "dúvida" e eu auditei a discordância.
 - O modelo não disse "encaixa" em nenhum dos 7 casos de TI. Os dois "encaixa" que ele deu eram de lotes que a empresa não disputaria.
 - Um rótulo meu marcado errado na auditoria era o único acerto do modelo. Corrigido, o recall estrito foi de 12% para 0%: com 7 positivos, um rótulo humano decide o número.
+- No Groq, o limite apertou antes do modelo: 37 respostas 429 em 40 casos, com cada chamada levando menos de 1 s. O que estoura é o limite de tokens por minuto, e o raciocínio do modelo conta como token.
+- Um lote grande pediu mais tokens do que o limite inteiro de um minuto (413). Esperar não resolve: é esse caso que o roteador manda para outro modelo.
+- O Gemini gratuito levou de 44 s a 8 min por caso. A causa apareceu quando o script caiu com um 503: o servidor estava sobrecarregado.
+- Três bugs (dois de indentação e uma chave faltando num dicionário) passaram no teste porque estavam em caminhos que o teste não percorreu.
 
 ## Como rodar
 
-Requisitos: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) e uma conta gratuita no [Langfuse](https://langfuse.com).
+Requisitos: [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com), uma conta gratuita no [Langfuse](https://langfuse.com) e chaves gratuitas do [Groq](https://console.groq.com) e do [Google AI Studio](https://aistudio.google.com) (sem cartão).
 
 ```bash
 uv sync
@@ -108,6 +128,8 @@ Crie um arquivo `.env` na raiz do projeto:
 LANGFUSE_PUBLIC_KEY=pk-lf-...
 LANGFUSE_SECRET_KEY=sk-lf-...
 LANGFUSE_BASE_URL=https://cloud.langfuse.com
+GROQ_API_KEY=gsk_...
+GOOGLE_API_KEY=...
 ```
 
 Para coletar as contratações do PNCP:
@@ -116,10 +138,10 @@ Para coletar as contratações do PNCP:
 uv run python -m monitor_editais.coleta
 ```
 
-Para classificar com o modelo local (as 200 levam cerca de 75 min nesta máquina):
+Para classificar com o modelo local (por padrão, só os 40 casos auditados; `--todos` roda as 200, que levam cerca de 75 min nesta máquina):
 
 ```bash
-uv run python -m monitor_editais.classificador
+uv run python -m monitor_editais.classificador ollama --todos
 ```
 
 Para montar o gabarito e medir (etapa 2):
@@ -129,6 +151,16 @@ uv run python -m monitor_editais.gabarito     # pré-rótulo por regra
 uv run python -m monitor_editais.auditoria    # sorteia 40 casos para auditar à mão
 uv run python -m monitor_editais.avaliar      # gabarito final e métricas
 ```
+
+Para comparar modelos e rodar o roteador (etapa 3):
+
+```bash
+uv run python -m monitor_editais.classificador groq      # ou gemini; mede nos 40 auditados
+uv run python -m monitor_editais.avaliar data/resultados/groq.jsonl
+uv run python -m monitor_editais.roteador                # Groq, depois Gemini, depois Ollama
+```
+
+Se a cota do dia acabar, o script para e salva. Rodar o mesmo comando depois retoma de onde parou.
 
 ## Dados
 
