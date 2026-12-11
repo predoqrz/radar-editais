@@ -38,7 +38,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 | 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟢 concluída |
 | 4 | RAG sobre o PDF do edital | 🟢 concluída |
 | 5 | Grafo com estado em LangGraph e ponto de retomada | 🟢 concluída |
-| 6 | LLM como juiz e a calibração dele | ⚪ |
+| 6 | LLM como juiz e a calibração dele | 🟢 concluída |
 
 Cada etapa termina com três coisas: um número medido, uma anotação do que não funcionou e um commit.
 
@@ -121,6 +121,17 @@ Classificação, revisão humana e RAG num grafo LangGraph, com o estado salvo e
 
 Entre duas rodadas, o mesmo modelo com temperature 0 mudou de resposta num caso, e a revisão humana absorveu a diferença. Detalhes em [`docs/notas/etapa-5.md`](docs/notas/etapa-5.md).
 
+### Etapa 6: um juiz para o motivo, calibrado contra um humano
+
+Um segundo LLM avalia se o motivo do classificador é sustentado pelo objeto e pelos itens. Rotulei 40 motivos à mão, sem saber qual modelo escreveu cada um. O prompt do juiz foi ajustado em 20 e medido nos outros 20.
+
+| Prompt do juiz | Acordo no teste | Kappa no teste |
+|---|---|---|
+| v1, só as definições | 70% | 0,46 |
+| v2, calibrado | 85% | 0,74 |
+
+O gabarito mostrou que 14 dos 30 motivos do 3B não se sustentam, contra 0 de 10 do modelo grande. O juiz nunca foi mais generoso que eu com os motivos do próprio modelo, mas o teste tinha pouco poder. Detalhes em [`docs/notas/etapa-6.md`](docs/notas/etapa-6.md).
+
 ## O que não funcionou
 
 A parte que os tutoriais escondem. O registro completo, com evidências, fica em [`docs/notas/`](docs/notas/).
@@ -144,6 +155,8 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - 9 de 25 contratações não tinham um PDF utilizável no PNCP.
 - O mesmo modelo, com o mesmo prompt e temperature 0, respondeu "encaixa" numa rodada e "dúvida" na seguinte.
 - A primeira tela de revisão mostrava só o objeto e o motivo do modelo. Sem os itens, não dava para decidir.
+- A primeira versão do juiz errava por ambiguidade nas minhas definições, não por limite do modelo.
+- Num caso, o juiz aplicou o meu critério de forma mais consistente que eu.
 
 ## Como rodar
 
@@ -208,6 +221,15 @@ Para o fluxo completo em grafo (etapa 5):
 ```bash
 uv run python -m monitor_editais.grafo           # roda os 40; rodar de novo retoma de onde parou
 uv run python -m monitor_editais.grafo revisar   # responde às dúvidas pausadas
+```
+
+Para o juiz (etapa 6):
+
+```bash
+uv run python -m monitor_editais.amostra_juiz    # sorteia os 40 motivos e gera a planilha (uma vez só)
+uv run python -m monitor_editais.juiz ajuste v2  # calibração
+uv run python -m monitor_editais.juiz teste v2   # medida final
+uv run python -m monitor_editais.avaliar_juiz    # acordo, kappa e autopreferência
 ```
 
 Se a cota do dia acabar, o script para e salva. Rodar o mesmo comando depois retoma de onde parou.
