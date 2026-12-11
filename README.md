@@ -37,7 +37,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 | 2 | Conjunto de avaliação com gabarito e auditoria manual | 🟢 concluída |
 | 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟢 concluída |
 | 4 | RAG sobre o PDF do edital | 🟢 concluída |
-| 5 | Grafo com estado em LangGraph e ponto de retomada | ⚪ |
+| 5 | Grafo com estado em LangGraph e ponto de retomada | 🟢 concluída |
 | 6 | LLM como juiz e a calibração dele | ⚪ |
 
 Cada etapa termina com três coisas: um número medido, uma anotação do que não funcionou e um commit.
@@ -108,6 +108,19 @@ Pergunta: o edital exige atestado de capacidade técnica? 20 editais, 1.990 pág
 
 Os dois erros da resposta vieram da busca: num, a página certa não veio; no outro, veio a página certa com o trecho errado. Detalhes em [`docs/notas/etapa-4.md`](docs/notas/etapa-4.md).
 
+### Etapa 5: o fluxo inteiro num grafo que sobrevive a uma queda
+
+Classificação, revisão humana e RAG num grafo LangGraph, com o estado salvo em SQLite depois de cada passo. O processo foi morto no meio dos 40 casos e rodado de novo.
+
+| Métrica | Resultado |
+|---|---|
+| Chamadas ao LLM repetidas depois da queda | 1 em 46 (só o caso que estava em andamento) |
+| Casos que foram para revisão humana | 2 de 40 |
+| Recall do sistema com a revisão | 86% (6 de 7) |
+| Precisão do sistema com a revisão | 86% (6 de 7) |
+
+Entre duas rodadas, o mesmo modelo com temperature 0 mudou de resposta num caso, e a revisão humana absorveu a diferença. Detalhes em [`docs/notas/etapa-5.md`](docs/notas/etapa-5.md).
+
 ## O que não funcionou
 
 A parte que os tutoriais escondem. O registro completo, com evidências, fica em [`docs/notas/`](docs/notas/).
@@ -129,6 +142,8 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - A busca acertou a página e errou o trecho: veio "admitindo-se atestados" sem a frase que os exige, e o modelo respondeu "não". Recall por página superestima a busca.
 - A palavra "atestado" aparece em 6 dos 9 editais que não exigem atestado (regra de matriz e filial, atestado de saúde, visita técnica). Busca por palavra-chave daria falso positivo em todos.
 - 9 de 25 contratações não tinham um PDF utilizável no PNCP.
+- O mesmo modelo, com o mesmo prompt e temperature 0, respondeu "encaixa" numa rodada e "dúvida" na seguinte.
+- A primeira tela de revisão mostrava só o objeto e o motivo do modelo. Sem os itens, não dava para decidir.
 
 ## Como rodar
 
@@ -186,6 +201,13 @@ uv run python -m monitor_editais.trechos        # corta em trechos
 uv run python -m monitor_editais.indexar        # embeddings no Chroma
 uv run python -m monitor_editais.avaliar_busca  # recall@4
 uv run python -m monitor_editais.gerar groq     # resposta com o LLM
+```
+
+Para o fluxo completo em grafo (etapa 5):
+
+```bash
+uv run python -m monitor_editais.grafo           # roda os 40; rodar de novo retoma de onde parou
+uv run python -m monitor_editais.grafo revisar   # responde às dúvidas pausadas
 ```
 
 Se a cota do dia acabar, o script para e salva. Rodar o mesmo comando depois retoma de onde parou.
