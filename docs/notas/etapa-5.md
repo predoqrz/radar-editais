@@ -57,17 +57,27 @@ O primeiro teste completo (sem queda) teve 45 chamadas, 0 repetidas, 1 caso em r
 ### 1. O mesmo modelo, com temperature 0, mudou de resposta
 O `18349894…` saiu "encaixa" na primeira rodada completa e "duvida" na segunda, com o mesmo prompt e o mesmo Groq. O `18318618…`, que na etapa 3 foi "duvida", agora saiu "encaixa" nas duas. O recall estrito do modelo sozinho variou entre as rodadas. A revisão humana absorveu a diferença: o resultado final foi o mesmo nas duas (86% / 86%). Temperature 0 num provedor hospedado não garante resposta idêntica.
 
+O que aprendi: uma rodada só não é a medida do modelo, é uma amostra dele. Com 7 positivos, um caso que troca de lado muda o recall em 14 pontos, então comparar modelos por uma rodada pode ser comparar sorte. O humano no fluxo serve justamente para isso: os casos em que o modelo oscila são os que caem em "dúvida", e é ali que a revisão entra.
+
 ### 2. Os erros que sobraram são os da etapa 3
 O monitor ultrawide (`00394452…02523`) continua "nao_encaixa" e o `18318618…` (rede lógica e elétrica) continua passando. A etapa mudou o fluxo, não o modelo nem o prompt, e o número final é igual ao melhor do Groq na etapa 3. O grafo não corrige erro de classificação, só organiza quem decide o quê.
+
+O que aprendi: orquestração e qualidade são problemas separados. O LangGraph deixou o sistema resistente a quedas e com um ponto claro para o humano, mas não mudou nenhuma resposta. Se o objetivo fosse acertar mais, a mudança teria que ser no dado, no prompt ou no modelo. Saber o que cada ferramenta resolve evita esperar dela o que ela não faz.
 
 ### 3. Para revisar, eu precisava ver os itens
 A primeira versão da revisão mostrava só o objeto e o motivo do modelo. Não dava para decidir se a empresa atende. Acrescentar os itens (descrição, quantidade, unidade e valor) mostrou também que o modelo lê só os 20 primeiros itens, e o revisor pode ver mais.
 
+O que aprendi: o ponto de revisão humana só funciona se o humano tiver a informação para decidir. Desenhei a pausa pensando no grafo, não em quem ia revisar, e só percebi a falta quando fui revisar de verdade. Também ficou claro que o humano e o modelo não estavam olhando a mesma coisa (todos os itens contra os 20 primeiros), o que pode explicar parte das discordâncias.
+
 ### 4. A primeira tentativa de queda não aconteceu
 A rodada de 40 casos terminou antes do Ctrl+C, e o "0 chamadas repetidas" dela não provava nada. Foi preciso apagar o estado e rodar de novo, prestando atenção no momento da queda.
 
+O que aprendi: um teste de falha só vale se a falha acontecer. "Zero repetições" numa rodada sem queda parecia o resultado esperado, mas não testava nada. Antes de aceitar um número que confirma o que eu queria, preciso conferir se o cenário que ele deveria medir realmente ocorreu.
+
 ### 5. Um nó pela metade se perde
 O caso 21 foi classificado duas vezes, porque o processo morreu dentro do nó. É o comportamento esperado do checkpointer, mas tem custo: se o nó fosse caro (um RAG longo, uma chamada paga), a queda perderia esse trabalho inteiro. Nós menores perdem menos.
+
+O que aprendi: o checkpointer garante que nada salvo se perde, mas não salva o que está no meio. O tamanho de cada nó é uma decisão de custo: um nó que faz muita coisa cara perde tudo numa queda, e um nó pequeno perde pouco. Registrar a chamada antes de fazê-la foi o que tornou essa perda visível, porque uma chamada que começou e não terminou aparece no log.
 
 ## Pendente
 
