@@ -163,7 +163,8 @@ def main():
         with SAIDA.open("a", encoding="utf-8") as f:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
         print(f"[{n}/{total}] {r['decisao']} | {r['latencia_s']}s | json_ok={r['json_ok']}")
-
+        print(f"    motivo: {r.get('motivo')}")
+        
     get_client().flush()
 
 

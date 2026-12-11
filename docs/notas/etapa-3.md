@@ -6,17 +6,17 @@ Mesmo prompt e mesmo perfil (v2) da etapa 2, nos 40 casos auditados. Só o model
 
 | Métrica | qwen2.5:3b (Ollama) | gpt-oss-120b (Groq) | Roteador | Gemini 3.8 Flash |
 |---|---|---|---|---|
-| Casos rodados | 200 | 40 | 40 | 15 de 40 (em andamento) |
-| Recall estrito | 0% (0 de 7) | 57% (4 de 7) | 57% (4 de 7) | pendente |
-| Precisão estrita | sem denominador | 80% (4 de 5) | 80% (4 de 5) | pendente |
-| Recall com revisão | 0% (0 de 7) | 86% (6 de 7) | 86% (6 de 7) | pendente |
-| Precisão com revisão | sem denominador | 86% (6 de 7) | 86% (6 de 7) | pendente |
-| JSON quebrado | 2 de 200 | 0 de 40 | 0 de 40 | 0 de 15 |
-| Latência p50 | 11,8 s | 0,71 s | 0,70 s | 130 s |
+| Casos rodados | 200 | 40 | 40 | 40 (em 3 dias) |
+| Recall estrito | 0% (0 de 7) | 57% (4 de 7) | 57% (4 de 7) | 43% (3 de 7) |
+| Precisão estrita | sem denominador | 80% (4 de 5) | 80% (4 de 5) | 100% (3 de 3) |
+| Recall com revisão | 0% (0 de 7) | 86% (6 de 7) | 86% (6 de 7) | 71% (5 de 7) |
+| Precisão com revisão | sem denominador | 86% (6 de 7) | 86% (6 de 7) | 83% (5 de 6) |
+| JSON quebrado | 2 de 200 | 0 de 40 | 0 de 40 | 1 de 40 |
+| Latência p50 | 11,8 s | 0,71 s | 0,70 s | 80 s |
 | Latência máxima | não anotada | 2,76 s | 102 s (caso do Gemini) | 483 s |
 | Respostas 429 | não se aplica | 37 | 29 | 0 gravadas |
-| Respostas 5xx absorvidas | não se aplica | 0 | 0 | 2 |
-| Tokens de saída (média) | não anotado | 185 | 179 | 278 |
+| Respostas 5xx absorvidas | não se aplica | 0 | 0 | 13 |
+| Tokens de saída (média) | não anotado | 185 | 179 | 235 |
 
 Roteador: 39 casos atendidos pelo Groq, 1 pelo Gemini (depois de um 413 do Groq), 0 pelo Ollama.
 
@@ -75,13 +75,25 @@ Os tokens de entrada não são comparáveis entre modelos: cada um tem o seu tok
 - Evidência: para testar o fallback, a ordem do roteador foi trocada para Gemini primeiro, achando que a cota estava zerada. A cota tinha renovado (o dia do Google vira à meia-noite do Pacífico, 5h em Brasília), o Gemini respondeu, e as respostas foram apagadas junto com o arquivo de teste. Custou um dia da rodada do Gemini.
 - O que aprendi: com recurso escasso, um teste precisa partir do estado verificado, não do suposto. Bastava abrir o painel de uso antes de rodar. E o arquivo de teste não deveria ter sido apagado sem olhar o que tinha dentro: as respostas eram válidas e poderiam ter sido aproveitadas.
 
-### 8. Os erros que contam na cota do Gemini
-- Evidência (indício, não medida): foram 14 casos gravados no primeiro dia, e o pico do gráfico de requisições por dia passou de 20. A conta só fecha se o 503 e o 429 contarem como requisição. O Google não mostra o contador por chamada.
-- O que aprendi: na camada gratuita do Gemini, até a falha custa. Cada nova tentativa num 503 provavelmente gasta uma das 20 requisições do dia. Isso reforça o teto de 3 tentativas no 5xx e a decisão de não deixar o SDK repetir sozinho.
+### 8. Não sabemos quais erros contam na cota do Gemini
+- Primeiro dia: 14 casos gravados, e o pico do gráfico de requisições por dia passou de 20. A conta só fechava se o 503 e o 429 contassem como requisição. Registrei isso como indício.
+- Segundo dia: 9 casos responderam e 18 chamadas voltaram com 503, num total de 27, antes do 429 diário. Se todo 503 contasse, a cota teria acabado na chamada 20. Então pelo menos parte dos 503 não conta.
+- Leitura: os dois dias não fecham com a mesma regra. O Google não mostra o contador por chamada, e o painel só mostra o total do dia. Fica em aberto.
+- O que aprendi: um indício que fecha a conta num dia não é regra. Precisei de uma segunda medição para ver que a hipótese não se sustentava. Como não dá para saber o custo de cada falha, o teto de 3 tentativas no 5xx continua sendo a proteção certa.
+
+### 9. Dois modelos grandes erraram os mesmos casos
+- Evidência: o monitor `00394452…` saiu "nao_encaixa" no Groq e no Gemini. O objeto descreve um monitor de 23,8" Full HD (LG 24MS500), mas o item de catálogo diz "formato tela: ultrawide", e os dois aplicaram a regra contra monitores avulsos de alto custo ("A empresa não atua com monitores avulsos de alto custo para revenda (como ultrawide)", Gemini). O falso positivo `18318618…` (rede lógica e elétrica com instrutor) saiu "duvida" nos dois.
+- Leitura: quando modelos de fornecedores diferentes erram igual, o erro não é do modelo. No monitor, é o dado: o catálogo do PNCP contradiz o objeto. No falso positivo, é o perfil, que não diz o que fazer com um lote misto de TI e elétrica.
+- O que aprendi: trocar de modelo separa erro de modelo de erro de dado. O 3B errava tudo e escondia isso. Com dois modelos fortes, os erros que sobram em comum apontam para o que precisa mudar fora do modelo.
+
+### 10. O JSON veio entre crases, e a resposta dentro estava errada de qualquer jeito
+- Evidência: no caso `82854670…`, o Gemini devolveu o JSON dentro de um bloco ```json, e o `interpretar` não leu. A primeira leitura foi que esse erro de formato explicava a diferença para o Groq. A resposta crua mostra `"decisao": "nao_encaixa"`: lido, o caso continuaria errado. O recall de 3 de 7 não é efeito do formato.
+- Decisão: o `interpretar` não foi mudado para tirar as crases. Mudar a régua no meio da etapa deixaria o Groq e o Gemini medidos com regras diferentes.
+- O que aprendi: antes de atribuir uma diferença a um bug, abrir a resposta que o bug escondeu. A explicação conveniente (foi só o formato) estava errada, e só a resposta crua mostrou.
 
 ## Pendente
 
-- Terminar os 40 casos do Gemini (faltam 25, cota de 20 por dia) e medir o recall dele.
+- Tirar as crases de código no `interpretar` numa próxima etapa, medindo de novo os três modelos com a mesma regra.
 - Os limites e a capacidade de cada provedor (TPM, RPD, tempo de fila) valem para a camada gratuita nesta data. Os números de latência dos provedores hospedados não se repetem em outro dia.
 
 ## Arquivos

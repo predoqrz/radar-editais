@@ -35,7 +35,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 |---|---|---|
 | 1 | Linha de base e instrumentação | 🟢 concluída |
 | 2 | Conjunto de avaliação com gabarito e auditoria manual | 🟢 concluída |
-| 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟡 em andamento |
+| 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟢 concluída |
 | 4 | RAG sobre o PDF do edital | 🟢 concluída |
 | 5 | Grafo com estado em LangGraph e ponto de retomada | ⚪ |
 | 6 | LLM como juiz e a calibração dele | ⚪ |
@@ -83,17 +83,17 @@ São só 7 casos positivos: cada um move o recall em cerca de 14 pontos. Detalhe
 
 Mesmo perfil (v2), mesmo prompt, 40 casos auditados. Só o modelo muda.
 
-| Métrica | qwen2.5:3b (local) | gpt-oss-120b (Groq) | Roteador |
-|---|---|---|---|
-| Recall (só "encaixa") | 0% (0 de 7) | 57% (4 de 7) | 57% (4 de 7) |
-| Recall contando "dúvida" | 0% (0 de 7) | 86% (6 de 7) | 86% (6 de 7) |
-| Precisão contando "dúvida" | sem denominador | 86% (6 de 7) | 86% (6 de 7) |
-| Latência p50 | 11,8 s | 0,71 s | 0,70 s |
-| Respostas 429 | não se aplica | 37 | 29 |
+| Métrica | qwen2.5:3b (local) | gpt-oss-120b (Groq) | Roteador | Gemini 3.8 Flash |
+|---|---|---|---|---|
+| Recall (só "encaixa") | 0% (0 de 7) | 57% (4 de 7) | 57% (4 de 7) | 43% (3 de 7) |
+| Recall contando "dúvida" | 0% (0 de 7) | 86% (6 de 7) | 86% (6 de 7) | 71% (5 de 7) |
+| Precisão contando "dúvida" | sem denominador | 86% (6 de 7) | 86% (6 de 7) | 83% (5 de 6) |
+| Latência p50 | 11,8 s | 0,71 s | 0,70 s | 80 s |
+| Respostas 429 | não se aplica | 37 | 29 | 0 gravadas |
 
-O roteador atendeu 39 casos pelo Groq e 1 pelo Gemini, depois que o Groq recusou um pedido grande demais. O Gemini 3.8 Flash ainda está rodando: a camada gratuita aceita 20 requisições por dia.
+O roteador atendeu 39 casos pelo Groq e 1 pelo Gemini, depois que o Groq recusou um pedido grande demais. O Gemini levou 3 dias para os 40 casos: a camada gratuita aceita 20 requisições por dia.
 
-O perfil v2 não estava errado: o 3B é que não conseguia seguir as regras. Detalhes em [`docs/notas/etapa-3.md`](docs/notas/etapa-3.md).
+O perfil v2 não estava errado: o 3B é que não conseguia seguir as regras. O Groq e o Gemini erraram os mesmos casos, e um deles vem de um dado contraditório no catálogo do PNCP. Detalhes em [`docs/notas/etapa-3.md`](docs/notas/etapa-3.md).
 
 ### Etapa 4: RAG sobre o edital
 
@@ -125,6 +125,7 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - Um lote grande pediu mais tokens do que o limite inteiro de um minuto (413). Esperar não resolve: é esse caso que o roteador manda para outro modelo.
 - O Gemini gratuito levou de 44 s a 8 min por caso. A causa apareceu quando o script caiu com um 503: o servidor estava sobrecarregado.
 - Três bugs (dois de indentação e uma chave faltando num dicionário) passaram no teste porque estavam em caminhos que o teste não percorreu.
+- O Groq e o Gemini recusaram o mesmo monitor de 23,8" Full HD, porque o item de catálogo do PNCP dizia "ultrawide". Dois modelos errando igual apontam para o dado, não para o modelo.
 - A busca acertou a página e errou o trecho: veio "admitindo-se atestados" sem a frase que os exige, e o modelo respondeu "não". Recall por página superestima a busca.
 - A palavra "atestado" aparece em 6 dos 9 editais que não exigem atestado (regra de matriz e filial, atestado de saúde, visita técnica). Busca por palavra-chave daria falso positivo em todos.
 - 9 de 25 contratações não tinham um PDF utilizável no PNCP.
