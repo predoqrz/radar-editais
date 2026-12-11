@@ -36,7 +36,7 @@ O hardware é um notebook com 16 GB de RAM e sem GPU dedicada. Isso pesa nas dec
 | 1 | Linha de base e instrumentação | 🟢 concluída |
 | 2 | Conjunto de avaliação com gabarito e auditoria manual | 🟢 concluída |
 | 3 | Roteador de modelos (Ollama, Groq e Gemini) com fallback no 429 | 🟡 em andamento |
-| 4 | RAG sobre o PDF do edital | ⚪ |
+| 4 | RAG sobre o PDF do edital | 🟢 concluída |
 | 5 | Grafo com estado em LangGraph e ponto de retomada | ⚪ |
 | 6 | LLM como juiz e a calibração dele | ⚪ |
 
@@ -95,6 +95,19 @@ O roteador atendeu 39 casos pelo Groq e 1 pelo Gemini, depois que o Groq recusou
 
 O perfil v2 não estava errado: o 3B é que não conseguia seguir as regras. Detalhes em [`docs/notas/etapa-3.md`](docs/notas/etapa-3.md).
 
+### Etapa 4: RAG sobre o edital
+
+Pergunta: o edital exige atestado de capacidade técnica? 20 editais, 1.990 páginas, 6.327 trechos.
+
+| Métrica | Resultado |
+|---|---|
+| Busca, recall@4 (pergunta com as palavras do edital) | 91% (10 de 11) |
+| Busca, recall@4 (pergunta parafraseada) | 73% (8 de 11) |
+| Resposta do gpt-oss-120b com os 4 trechos | 90% (18 de 20) |
+| Falsos positivos nos 9 editais que não exigem | 0 |
+
+Os dois erros da resposta vieram da busca: num, a página certa não veio; no outro, veio a página certa com o trecho errado. Detalhes em [`docs/notas/etapa-4.md`](docs/notas/etapa-4.md).
+
 ## O que não funcionou
 
 A parte que os tutoriais escondem. O registro completo, com evidências, fica em [`docs/notas/`](docs/notas/).
@@ -112,6 +125,9 @@ A parte que os tutoriais escondem. O registro completo, com evidências, fica em
 - Um lote grande pediu mais tokens do que o limite inteiro de um minuto (413). Esperar não resolve: é esse caso que o roteador manda para outro modelo.
 - O Gemini gratuito levou de 44 s a 8 min por caso. A causa apareceu quando o script caiu com um 503: o servidor estava sobrecarregado.
 - Três bugs (dois de indentação e uma chave faltando num dicionário) passaram no teste porque estavam em caminhos que o teste não percorreu.
+- A busca acertou a página e errou o trecho: veio "admitindo-se atestados" sem a frase que os exige, e o modelo respondeu "não". Recall por página superestima a busca.
+- A palavra "atestado" aparece em 6 dos 9 editais que não exigem atestado (regra de matriz e filial, atestado de saúde, visita técnica). Busca por palavra-chave daria falso positivo em todos.
+- 9 de 25 contratações não tinham um PDF utilizável no PNCP.
 
 ## Como rodar
 
@@ -158,6 +174,17 @@ Para comparar modelos e rodar o roteador (etapa 3):
 uv run python -m monitor_editais.classificador groq      # ou gemini; mede nos 40 auditados
 uv run python -m monitor_editais.avaliar data/resultados/groq.jsonl
 uv run python -m monitor_editais.roteador                # Groq, depois Gemini, depois Ollama
+```
+
+Para o RAG (etapa 4; os embeddings levam cerca de 1 h 46 min na CPU):
+
+```bash
+ollama pull bge-m3
+uv run python -m monitor_editais.editais        # baixa os PDFs
+uv run python -m monitor_editais.trechos        # corta em trechos
+uv run python -m monitor_editais.indexar        # embeddings no Chroma
+uv run python -m monitor_editais.avaliar_busca  # recall@4
+uv run python -m monitor_editais.gerar groq     # resposta com o LLM
 ```
 
 Se a cota do dia acabar, o script para e salva. Rodar o mesmo comando depois retoma de onde parou.

@@ -5,6 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",
+    "langchain-chroma>=1.2.0",
     "langchain-google-genai>=4.6.0",
     "langchain-groq>=1.2.1",
     "langchain-ollama>=1.2.0",
